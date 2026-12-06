@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#F6F7F5">
+<script>
+(function () {
+  var KEY = 'lumen-theme', root = document.documentElement, mode = null;
+  root.classList.add('js');
+  try { mode = localStorage.getItem(KEY); } catch (e) {}
+  if (mode !== 'light' && mode !== 'dark') {
+    mode = window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  }
+  root.setAttribute('data-theme', mode);
+  var meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute('content', mode === 'dark' ? '#131922' : '#F6F7F5');
+})();
+</script>
+
+<title>引擎的整体架构 - 苏杭小站</title>
+<meta name="description" content="游戏引擎的整体架构（运行时架构）可分为 12 个抽象层，每层都只依赖其下层。这 12 个抽象层依次为：目标硬件层、设备驱动层、操作系统层、平台抽象层、第三方中间件层、核心库层、资源管理层、渲染硬件接口层、引擎核心层、逻辑基础层、游戏框架层、游戏逻辑层。 目标硬件层直接与物理硬件设备交互的层级，包括…">
+<link rel="icon" href="/assets/mark.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/assets/lumen.css">
+<link rel="canonical" href="https://lshgame.com/2026/11/24/post-mwujmphy/">
+<meta name="generator" content="Hexo 7.3.0"></head>
+<body data-mermaid="/assets/mermaid.min.js">
+<div class="reading-progress" aria-hidden="true"></div>
+<a class="skip-link" href="#main">跳到正文</a>
+<header class="site-header" id="site-header"><div class="container header-inner">
+<a class="brand" href="/" aria-label="苏杭小站 首页"><svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true"><rect x="2" y="2" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2"/><path d="M16 3v26M3 16h26" stroke="var(--c-grid)" stroke-width="1.5" stroke-dasharray="2 2"/><rect x="6" y="6" width="8" height="8" fill="var(--c-accent)"/></svg><span class="brand-name">苏杭小站</span></a>
+<nav class="site-nav" id="site-nav" aria-label="主导航"><ul>
+
+<li><a href="/">首页</a></li>
+
+<li><a href="/archives/" aria-current="page">文章手记</a></li>
+
+<li><a href="/categories/">探索分类</a></li>
+
+<li><a href="/about/">关于我</a></li>
+
+</ul></nav>
+<div class="header-actions">
+<button class="icon-btn search-btn" type="button" aria-label="搜索文章" aria-haspopup="dialog" aria-controls="search-dialog" aria-keyshortcuts="/ Control+K Meta+K"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg><span class="label">搜索</span><kbd aria-hidden="true">/</kbd></button>
+<button class="icon-btn theme-toggle" type="button" aria-pressed="false" aria-label="夜间模式" title="切换到夜间模式"><svg class="icon-moon-line" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"/></svg><svg class="icon-moon-fill" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"/><circle cx="18" cy="5" r="1.2"/><circle cx="21" cy="9" r=".8"/></svg></button>
+<button class="icon-btn menu-toggle" type="button" aria-expanded="false" aria-controls="site-nav" aria-label="导航菜单"><svg class="icon-open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg class="icon-close" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+</div></div></header>
+
+<main id="main" tabindex="-1">
+<article class="container post-shell"><header class="post-header"><ol class="crumbs" aria-label="位置"><li><a href="/archives/">文章手记</a></li></ol><h1>引擎的整体架构</h1><div class="post-meta"><time datetime="2026-11-24">2026 年 11 月 24 日</time><span>更新于 2026 年 12 月 6 日</span><span>约 3 分钟读完</span></div></header>
+<nav class="post-toc" aria-labelledby="toc-title"><p class="toc-title" id="toc-title">本文目录</p><ol class="toc"><li class="toc-item toc-level-2"><a class="toc-link" href="#%E7%9B%AE%E6%A0%87%E7%A1%AC%E4%BB%B6%E5%B1%82"><span class="toc-text">目标硬件层</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E8%AE%BE%E5%A4%87%E9%A9%B1%E5%8A%A8%E5%B1%82"><span class="toc-text">设备驱动层</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E6%93%8D%E4%BD%9C%E7%B3%BB%E7%BB%9F%E5%B1%82"><span class="toc-text">操作系统层</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E5%B9%B3%E5%8F%B0%E6%8A%BD%E8%B1%A1%E5%B1%82"><span class="toc-text">平台抽象层</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E7%AC%AC%E4%B8%89%E6%96%B9%E4%B8%AD%E9%97%B4%E4%BB%B6%E5%B1%82"><span class="toc-text">第三方中间件层</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E6%A0%B8%E5%BF%83%E5%BA%93%E5%B1%82"><span class="toc-text">核心库层</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E8%B5%84%E6%BA%90%E7%AE%A1%E7%90%86%E5%B1%82"><span class="toc-text">资源管理层</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E6%B8%B2%E6%9F%93%E7%A1%AC%E4%BB%B6%E6%8E%A5%E5%8F%A3%E5%B1%82"><span class="toc-text">渲染硬件接口层</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E5%BC%95%E6%93%8E%E6%A0%B8%E5%BF%83%E5%B1%82"><span class="toc-text">引擎核心层</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E9%80%BB%E8%BE%91%E5%9F%BA%E7%A1%80%E5%B1%82"><span class="toc-text">逻辑基础层</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E6%B8%B8%E6%88%8F%E6%A1%86%E6%9E%B6%E5%B1%82"><span class="toc-text">游戏框架层</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E6%B8%B8%E6%88%8F%E9%80%BB%E8%BE%91%E5%B1%82"><span class="toc-text">游戏逻辑层</span></a></li></ol></nav>
+<div class="post-body"><details class="toc-inline"><summary>本文目录</summary><ol class="toc"><li class="toc-item toc-level-2"><a class="toc-link" href="#%E7%9B%AE%E6%A0%87%E7%A1%AC%E4%BB%B6%E5%B1%82"><span class="toc-text">目标硬件层</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E8%AE%BE%E5%A4%87%E9%A9%B1%E5%8A%A8%E5%B1%82"><span class="toc-text">设备驱动层</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E6%93%8D%E4%BD%9C%E7%B3%BB%E7%BB%9F%E5%B1%82"><span class="toc-text">操作系统层</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E5%B9%B3%E5%8F%B0%E6%8A%BD%E8%B1%A1%E5%B1%82"><span class="toc-text">平台抽象层</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E7%AC%AC%E4%B8%89%E6%96%B9%E4%B8%AD%E9%97%B4%E4%BB%B6%E5%B1%82"><span class="toc-text">第三方中间件层</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E6%A0%B8%E5%BF%83%E5%BA%93%E5%B1%82"><span class="toc-text">核心库层</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E8%B5%84%E6%BA%90%E7%AE%A1%E7%90%86%E5%B1%82"><span class="toc-text">资源管理层</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E6%B8%B2%E6%9F%93%E7%A1%AC%E4%BB%B6%E6%8E%A5%E5%8F%A3%E5%B1%82"><span class="toc-text">渲染硬件接口层</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E5%BC%95%E6%93%8E%E6%A0%B8%E5%BF%83%E5%B1%82"><span class="toc-text">引擎核心层</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E9%80%BB%E8%BE%91%E5%9F%BA%E7%A1%80%E5%B1%82"><span class="toc-text">逻辑基础层</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E6%B8%B8%E6%88%8F%E6%A1%86%E6%9E%B6%E5%B1%82"><span class="toc-text">游戏框架层</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E6%B8%B8%E6%88%8F%E9%80%BB%E8%BE%91%E5%B1%82"><span class="toc-text">游戏逻辑层</span></a></li></ol></details><div class="prose" id="prose"><p>游戏引擎的整体架构（运行时架构）可分为 12 个抽象层，每层都只依赖其下层。这 12 个抽象层依次为：目标硬件层、设备驱动层、操作系统层、平台抽象层、第三方中间件层、核心库层、资源管理层、渲染硬件接口层、引擎核心层、逻辑基础层、游戏框架层、游戏逻辑层。</p>
+<h2 id="目标硬件层"><a href="#目标硬件层" class="headerlink" title="目标硬件层"></a>目标硬件层</h2><p>直接与物理硬件设备交互的层级，包括游戏运行的硬件设备，如 PC、主机、移动设备等。</p>
+<h2 id="设备驱动层"><a href="#设备驱动层" class="headerlink" title="设备驱动层"></a>设备驱动层</h2><p>由操作系统或硬件商提供的最底层软件组件，负责管理硬件自愿，并在操作系统与硬件设备之间提供接口隔离。它支持上层引擎访问硬件资源，包括显卡驱动，声卡驱动等。如，NVIDIA 和 AMD 分别为显卡提供驱动程序，以确保其与不同的操作系统兼容</p>
+<h2 id="操作系统层"><a href="#操作系统层" class="headerlink" title="操作系统层"></a>操作系统层</h2><p>包含游戏运行所需的操作系统，如 Windows、macOS、linux、Android、iOS 等。该层需要适配不同的操作系统 API 接口和调用流程。例如，在 PC 上，游戏引擎需要适配 Windows10 操作系统；在手机上，需要适配 Android 或 iOS 操作系统。</p>
+<h2 id="平台抽象层"><a href="#平台抽象层" class="headerlink" title="平台抽象层"></a>平台抽象层</h2><p>对常用的库和操作系统接口进行抽象，提供统一的跨平台接口，使游戏引擎能够在多个平台上运行。例如，游戏引擎可能提供一个通用的文件读写接口，以便在 Windows、macOS 和 Linux 上使用相同的代码逻辑。</p>
+<h2 id="第三方中间件层"><a href="#第三方中间件层" class="headerlink" title="第三方中间件层"></a>第三方中间件层</h2><p>继承与游戏引擎协同工作的第三方软件库，提供独立的解决方案以简化开发流程，缩短开发周期。常见的中渐渐包括物理引擎和音频处理库等。例如许多游戏引擎会集成 Havok 物理引擎用于物理模拟，活继承 FMOD 音频库以处理游戏音效。</p>
+<h2 id="核心库层"><a href="#核心库层" class="headerlink" title="核心库层"></a>核心库层</h2><p>包含基础的软件工具库和常用的数据结构，提供频繁使用的核心功能（如内存管理、数学计算、字符串处理等）。其为上层引擎模块提供搞笑、稳定的支持，确保引擎在不同模块之间的功能一致。此外，该层还定义了引擎的基础数据结构（如场景图、实体组件系统等），例如，Unity 的 GameObject 及其组件系统</p>
+<h2 id="资源管理层"><a href="#资源管理层" class="headerlink" title="资源管理层"></a>资源管理层</h2><p>负责游戏资源（如模型、纹理、声音等）的加载、释放和内存管理，提供对资源增删改查的完整解决方案。</p>
+<h2 id="渲染硬件接口层"><a href="#渲染硬件接口层" class="headerlink" title="渲染硬件接口层"></a>渲染硬件接口层</h2><p>封装图形 API（如 OpenGL、DirectX、Vulkan 等）并提供统一的渲染接口，实现硬件加速的图形渲染。例如，游戏引擎可以通过 DirectX 或 OpenGL 与显卡进行通信，以实现高效的 3D 图形渲染。</p>
+<h2 id="引擎核心层"><a href="#引擎核心层" class="headerlink" title="引擎核心层"></a>引擎核心层</h2><p>提供最核心的功能模块，包括渲染管线，动画系统，物理引擎，例子系统，UI 系统，后处理系统等，为游戏运行提供基础支持。这些核心模块可进一步扩展为性能剖析工具、地形编辑器等实用工具，并通过可视化编辑器帮助开发者高效构建游戏场景与编写逻辑。</p>
+<h2 id="逻辑基础层"><a href="#逻辑基础层" class="headerlink" title="逻辑基础层"></a>逻辑基础层</h2><p>为搭建游戏框架提供基础组件，实现通用的基础功能，包括网络通信、数据存储、支付等。例如，在一款多人在线游戏中，逻辑基础层负责玩家之间的数据同步和通信</p>
+<h2 id="游戏框架层"><a href="#游戏框架层" class="headerlink" title="游戏框架层"></a>游戏框架层</h2><p>提供游戏开发的基本框架，如游戏循环、状态机、事件系统等。例如游戏中的主菜单，关卡选择、暂停菜单等功能就由该层管理。</p>
+<h2 id="游戏逻辑层"><a href="#游戏逻辑层" class="headerlink" title="游戏逻辑层"></a>游戏逻辑层</h2><p>实现具体的游戏逻辑和内容，包括角色、关卡、剧情等。例如，在冒险游戏中，游戏逻辑层负责实现角色控制，关卡设计和故事剧情</p>
+</div>
+<footer class="post-foot">
+<nav class="post-nav" aria-label="相邻文章"><a rel="prev" class="prev is-only" style="grid-column: 1 / -1" href="/2026/11/19/post-mwnjv7vr/"><small>上一篇</small><span>引擎的模块结构</span></a></nav></footer></div></article>
+</main>
+
+<footer class="site-footer"><div class="container footer-inner"><div><a class="footer-brand" href="/">苏杭小站</a><p class="footer-slogan">时间匆匆流逝，希望留下点什么。</p></div>
+<nav aria-label="页脚导航"><ul class="footer-links"><li><a href="/archives/">文章归档</a></li><li><a href="/categories/">分类索引</a></li><li><a href="/tags/">全部标签</a></li><li><a href="/about/">关于与联系</a></li></ul></nav>
+<div class="footer-bottom"><span>© 2024–2026 SuHang，用 Hexo 记录日常</span><a class="back-top" href="#main">回到顶部 <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 20V4m-6 6 6-6 6 6"/></svg></a></div></div></footer>
+
+<dialog class="search-dialog" id="search-dialog" aria-labelledby="search-title" data-index="/journal-search.json" data-root="/">
+<h2 id="search-title" class="visually-hidden">搜索文章</h2>
+<form class="search-bar" role="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg><label for="search-input" class="visually-hidden">搜索关键词</label><input id="search-input" type="search" placeholder="搜索标题、标签或正文" autocomplete="off" spellcheck="false" aria-describedby="search-status" aria-controls="search-results"><button type="button" class="search-close" aria-label="关闭搜索">Esc</button></form>
+<p class="search-status" id="search-status" role="status" aria-live="polite"></p><ul class="search-results" id="search-results" aria-label="搜索结果"></ul>
+<div class="search-foot" aria-hidden="true"><span><kbd>↑</kbd> <kbd>↓</kbd> 选择</span><span><kbd>Enter</kbd> 打开</span><span><kbd>Esc</kbd> 关闭</span></div>
+</dialog>
+
+<dialog class="image-dialog" id="image-dialog" aria-label="查看大图">
+<button class="image-close" type="button" aria-label="关闭大图"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<img alt=""><p hidden></p>
+</dialog>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script src="/assets/lumen.js" defer></script>
+</body>
+</html>
